@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriBill AI — Command Center</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182132;
+      --border: #253047;
+      --text: #e6edf7;
+      --muted: #93a4bf;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .status-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill code { font-family: var(--mono); color: var(--text); font-size: 11px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi-value.green { color: var(--green); }
+    .kpi-value.amber { color: var(--amber); }
+    .kpi-value.red { color: var(--red); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+    }
+    .upload-strip {
+      display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px;
+      margin-bottom: 20px; align-items: stretch;
+    }
+    @media (max-width: 900px) { .upload-strip { grid-template-columns: 1fr; } }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 22px; text-align: center; cursor: pointer;
+      background: rgba(24, 33, 50, 0.45); transition: 0.15s ease;
+      display: flex; flex-direction: column; justify-content: center; gap: 6px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent); background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone strong { font-size: 15px; }
+    .dropzone span { font-size: 12px; color: var(--muted); }
+    .samples-box { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .sample-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 7px 11px; border-radius: 8px;
+      font-size: 12px; cursor: pointer; transition: 0.15s ease;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.active { border-color: var(--accent); background: rgba(59, 130, 246, 0.18); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: 8px; border: 1px solid transparent;
+      font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.15s ease;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface-2); color: var(--text); border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .btn-danger {
+      background: var(--red-bg); color: var(--red); border-color: rgba(239, 68, 68, 0.35);
+      padding: 5px 10px; font-size: 12px;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+
+    .workspace {
+      display: grid; grid-template-columns: 0.95fr 1.2fr; gap: 18px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .section-title {
+      margin: 0 0 12px; font-size: 14px; font-weight: 600;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .preview-box {
+      min-height: 300px; border-radius: 10px; background: var(--bg);
+      border: 1px solid var(--border); display: grid; place-items: center;
+      overflow: hidden; padding: 10px;
+    }
+    .preview-box img { max-width: 100%; max-height: 560px; border-radius: 6px; object-fit: contain; }
+    .empty-state { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+
+    .banner {
+      padding: 12px 14px; border-radius: 10px; margin-bottom: 12px;
+      font-size: 13px; font-weight: 600; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .banner.pass1 { background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,0.35); }
+    .banner.pass2 { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
+    .banner.review { background: var(--red-bg); color: var(--red); border: 1px solid rgba(239,68,68,0.35); }
+    .error-box {
+      background: var(--red-bg); border: 1px solid rgba(239,68,68,0.35);
+      color: #fca5a5; padding: 10px 12px; border-radius: 8px; font-size: 12px;
+      margin-bottom: 12px; font-family: var(--mono); word-break: break-word;
+    }
+
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .totals-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin: 14px 0;
+    }
+    @media (max-width: 600px) { .totals-grid { grid-template-columns: repeat(2, 1fr); } }
+    .total-cell {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px;
+    }
+    .total-cell .lbl { font-size: 11px; color: var(--muted); }
+    .total-cell .val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left; padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: rgba(59, 130, 246, 0.08); }
+    .table-wrap { overflow-x: auto; }
+
+    details {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; margin-top: 12px;
+    }
+    summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+    pre {
+      margin: 10px 0 0; padding: 12px; border-radius: 8px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 12px; overflow-x: auto; max-height: 280px;
+    }
+
+    .ledger-controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; margin-bottom: 12px;
+    }
+    .ledger-filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 220px; }
+    input[type="text"], select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    .ledger-filters input { flex: 1; min-width: 200px; }
+    .badge-sm {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+    }
+    .badge-sm.VERIFIED_PASS_1 { background: var(--green-bg); color: var(--green); }
+    .badge-sm.SELF_HEALED_PASS_2 { background: var(--amber-bg); color: var(--amber); }
+    .badge-sm.NEEDS_HUMAN_REVIEW { background: var(--red-bg); color: var(--red); }
+
+    .spinner {
+      width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">VB</div>
+        <div>
+          <h1>VeriBill AI</h1>
+          <p>Zero-template multilingual invoice &amp; receipt ingestion pipeline</p>
+        </div>
+      </div>
+      <div class="status-pills">
+        <span class="pill" id="healthPill"><span class="dot" id="healthDot"></span><span id="healthText">Checking API...</span></span>
+        <span class="pill">Pass 1: <code>gemma-4-26b-a4b-it</code></span>
+        <span class="pill">Pass 2: <code>gemma-4-31b-it</code></span>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-label">Total Processed</div><div class="kpi-value" id="kpiTotal">0</div></div>
+      <div class="kpi"><div class="kpi-label">Verified Pass 1</div><div class="kpi-value green" id="kpiPass1">0</div></div>
+      <div class="kpi"><div class="kpi-label">Self-Healed Pass 2</div><div class="kpi-value amber" id="kpiPass2">0</div></div>
+      <div class="kpi"><div class="kpi-label">Needs Review</div><div class="kpi-value red" id="kpiReview">0</div></div>
+    </section>
+
+    <section class="card upload-strip">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" hidden />
+        <strong id="dropTitle">Drop an invoice or receipt here, or click to browse</strong>
+        <span>Supports JPG, JPEG, PNG, WEBP, and single/multi-page PDF</span>
+      </div>
+      <div class="samples-box">
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Demo Invoices</div>
+          <div class="sample-chips" id="sampleChips">
+            <span class="empty-state" style="padding:0;">Loading samples...</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="extractBtn" disabled>
+          <span id="extractSpinner" class="spinner hidden"></span>
+          <span id="extractLabel">Extract &amp; Verify with Gemma 4</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="card">
+        <div class="section-title">Document Preview</div>
+        <div class="preview-box" id="previewBox">
+          <div class="empty-state">Select a file or demo invoice above to preview.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Extraction &amp; Verification</div>
+        <div id="resultPanel">
+          <div class="empty-state">Run extraction or click a row in the ledger below to inspect results.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Processed Invoice Ledger (SQLite)</div>
+      <div class="ledger-controls">
+        <div class="ledger-filters">
+          <input type="text" id="searchInput" placeholder="Search vendor, filename, language, tax ID..." />
+          <select id="statusFilter">
+            <option value="">All Statuses</option>
+            <option value="VERIFIED_PASS_1">Verified Pass 1</option>
+            <option value="SELF_HEALED_PASS_2">Self-Healed Pass 2</option>
+            <option value="NEEDS_HUMAN_REVIEW">Needs Human Review</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <a class="btn btn-secondary" id="exportCsvBtn" href="/api/v1/invoices/export/csv">Export CSV</a>
+          <a class="btn btn-secondary" id="exportJsonBtn" href="/api/v1/invoices/export/json">Export JSON</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Filename</th>
+              <th>Status</th>
+              <th>Model</th>
+              <th>Language</th>
+              <th>Vendor</th>
+              <th>Total</th>
+              <th>Latency</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody">
+            <tr><td colspan="9" class="empty-state">No invoices processed yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const _qp = new URLSearchParams(window.location.search);
+    if (_qp.get("api")) {
+      localStorage.setItem("VERIBILL_API_BASE", _qp.get("api").replace(/\/+$/, ""));
+    }
+    const API_BASE = (window.VERIBILL_API_BASE || localStorage.getItem("VERIBILL_API_BASE") || "").replace(/\/+$/, "");
+    const apiUrl = (path) => `${API_BASE}${path}`;
+
+    const state = {
+      selectedFile: null,
+      selectedSample: null,
+      lastResult: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(apiUrl("/health"));
+        const data = await res.json();
+        const dot = $("healthDot");
+        const txt = $("healthText");
+        if (res.ok && data.api_key_configured) {
+          dot.className = "dot ok";
+          txt.textContent = "API Ready";
+        } else if (res.ok) {
+          dot.className = "dot err";
+          txt.textContent = "API Key Missing";
+        } else {
+          dot.className = "dot err";
+          txt.textContent = "API Error";
+        }
+      } catch {
+        $("healthDot").className = "dot err";
+        $("healthText").textContent = API_BASE ? "Backend Unreachable" : "Connect Backend (?api=URL)";
+      }
+    }
+
+    async function loadSamples() {
+      const box = $("sampleChips");
+      try {
+        const res = await fetch(apiUrl("/api/v1/samples"));
+        const items = await res.json();
+        if (!items.length) {
+          box.innerHTML = `<span class="empty-state" style="padding:0;">No samples found.</span>`;
+          return;
+        }
+        box.innerHTML = "";
+        for (const s of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip";
+          btn.textContent = s.filename;
+          btn.onclick = () => selectSample(s.filename, btn);
+          box.appendChild(btn);
+        }
+      } catch {
+        box.innerHTML = `<span class="empty-state" style="padding:0;">Could not load samples.</span>`;
+      }
+    }
+
+    function clearActiveChips() {
+      document.querySelectorAll(".chip.active").forEach((el) => el.classList.remove("active"));
+    }
+
+    function selectFile(file) {
+      clearActiveChips();
+      state.selectedFile = file;
+      state.selectedSample = null;
+      $("dropTitle").textContent = `Selected: ${file.name}`;
+      $("extractBtn").disabled = false;
+
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        $("previewBox").innerHTML = `<div class="empty-state"><strong>PDF Ready:</strong> ${esc(file.name)}<br/>Pages will be rendered automatically by PyMuPDF.</div>`;
+      } else {
+        const url = URL.createObjectURL(file);
+        $("previewBox").innerHTML = `<img src="${url}" alt="Preview" />`;
+      }
+    }
+
+    function selectSample(filename, btnEl) {
+      clearActiveChips();
+      btnEl.classList.add("active");
+      state.selectedSample = filename;
+      state.selectedFile = null;
+      $("dropTitle").textContent = `Demo selected: ${filename}`;
+      $("extractBtn").disabled = false;
+
+      if (filename.toLowerCase().endsWith(".pdf")) {
+        $("previewBox").innerHTML = `<div class="empty-state"><strong>Demo PDF Ready:</strong> ${esc(filename)}<br/>Multi-page PDF split &amp; processed via PyMuPDF.</div>`;
+      } else {
+        $("previewBox").innerHTML = `<img src="${apiUrl(`/api/v1/samples/${encodeURIComponent(filename)}`)}" alt="${esc(filename)}" />`;
+      }
+    }
+
+    function bannerClass(status) {
+      if (status === "VERIFIED_PASS_1") return "pass1";
+      if (status === "SELF_HEALED_PASS_2") return "pass2";
+      return "review";
+    }
+
+    function renderResult(payload) {
+      state.lastResult = payload;
+      const status = payload.verification_status || "NEEDS_HUMAN_REVIEW";
+      const model = payload.model_used || "—";
+      const latency = payload.latency_ms ?? 0;
+      const data = payload.final_data || payload.pass1_data || payload.invoice_data || null;
+      const p1 = payload.pass1_data || null;
+      const p1Audit = payload.pass1_audit_result || null;
+      const audit = payload.audit_result || null;
+      const reasoning = payload.audit_reasoning || null;
+      const discrepancies = (p1Audit && p1Audit.discrepancies?.length)
+        ? p1Audit.discrepancies
+        : (audit?.discrepancies || payload.discrepancies || []);
+
+      let html = `
+        <div class="banner ${bannerClass(status)}">
+          <span>${esc(status.replaceAll("_", " "))}</span>
+          <code>${esc(model)}</code>
+        </div>
+      `;
+
+      if (payload.error) {
+        html += `<div class="error-box">${esc(payload.error)}</div>`;
+      }
+
+      if (!data) {
+        html += `<div class="empty-state">No structured invoice data extracted.</div>`;
+        $("resultPanel").innerHTML = html;
+        return;
+      }
+
+      const lang = data.detected_language || payload.detected_language || "—";
+      const cur = data.currency || payload.currency || "—";
+      const taxId = data.tax_id || payload.tax_id || "N/A";
+
+      html += `
+        <div class="meta-row">
+          <span class="pill">Language: <code>${esc(lang)}</code></span>
+          <span class="pill">Currency: <code>${esc(cur)}</code></span>
+          <span class="pill">Tax ID: <code>${esc(taxId)}</code></span>
+          <span class="pill">Latency: <code>${esc(latency)} ms</code></span>
+        </div>
+        <div style="margin-bottom:10px;">
+          <strong style="font-size:17px;">${esc(data.vendor_name || "Unknown Vendor")}</strong>
+          <div style="font-size:12px; color:var(--muted);">
+            ${data.invoice_number ? `Invoice #: ${esc(data.invoice_number)} · ` : ""}
+            ${data.invoice_date ? `Date: ${esc(data.invoice_date)}` : ""}
+          </div>
+        </div>
+      `;
+
+      const items = data.line_items || [];
+      if (items.length) {
+        html += `<div class="table-wrap"><table><thead><tr>
+          <th>Description</th><th>Qty</th><th>Unit Price</th><th>Line Total</th>
+        </tr></thead><tbody>`;
+        for (const it of items) {
+          html += `<tr>
+            <td>${esc(it.description)}</td>
+            <td>${Number(it.quantity ?? 1).toFixed(2)}</td>
+            <td>${Number(it.unit_price ?? 0).toFixed(2)}</td>
+            <td>${Number(it.line_total ?? 0).toFixed(2)}</td>
+          </tr>`;
+        }
+        html += `</tbody></table></div>`;
+      }
+
+      html += `
+        <div class="totals-grid">
+          <div class="total-cell"><div class="lbl">Subtotal</div><div class="val">${esc(cur)} ${Number(data.subtotal ?? 0).toFixed(2)}</div></div>
+          <div class="total-cell"><div class="lbl">Tax</div><div class="val">${esc(cur)} ${Number(data.tax_amount ?? 0).toFixed(2)}</div></div>
+          <div class="total-cell"><div class="lbl">Discount</div><div class="val">${esc(cur)} ${Number(data.discount_amount ?? 0).toFixed(2)}</div></div>
+          <div class="total-cell"><div class="lbl">Grand Total</div><div class="val">${esc(cur)} ${Number(data.total_amount ?? 0).toFixed(2)}</div></div>
+        </div>
+      `;
+
+      if (data.confidence_notes) {
+        html += `<div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Notes: ${esc(data.confidence_notes)}</div>`;
+      }
+
+      if (reasoning || discrepancies.length) {
+        html += `<details open><summary>Self-Healing Audit Trace</summary>`;
+        if (discrepancies.length) {
+          html += `<ul style="font-size:12px; color:#fbbf24; margin:8px 0 8px 18px;">`;
+          for (const d of discrepancies) html += `<li>${esc(d)}</li>`;
+          html += `</ul>`;
+        }
+        if (reasoning) {
+          html += `<div style="font-size:12px; white-space:pre-wrap; margin-top:6px;">${esc(reasoning)}</div>`;
+        }
+        if (p1 && data && p1.total_amount !== data.total_amount) {
+          html += `<div style="font-size:12px; color:var(--muted); margin-top:8px;">Pass 1 Total: <code>${Number(p1.total_amount).toFixed(2)}</code> → Pass 2 Total: <code>${Number(data.total_amount).toFixed(2)}</code></div>`;
+        }
+        html += `</details>`;
+      }
+
+      const jsonStr = JSON.stringify(data, null, 2);
+      html += `
+        <details>
+          <summary>Raw ERP-Ready JSON</summary>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-secondary" onclick="copyJson()">Copy JSON</button>
+            <button type="button" class="btn btn-secondary" onclick="downloadJson()">Download JSON</button>
+          </div>
+          <pre id="rawJsonPre">${esc(jsonStr)}</pre>
+        </details>
+      `;
+
+      $("resultPanel").innerHTML = html;
+    }
+
+    function copyJson() {
+      const pre = $("rawJsonPre");
+      if (!pre) return;
+      navigator.clipboard.writeText(pre.textContent || "");
+    }
+
+    function downloadJson() {
+      const pre = $("rawJsonPre");
+      if (!pre) return;
+      const blob = new Blob([pre.textContent || "{}"], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "veribill_invoice.json";
+      a.click();
+    }
+
+    async function runExtract() {
+      const btn = $("extractBtn");
+      const spinner = $("extractSpinner");
+      const label = $("extractLabel");
+      btn.disabled = true;
+      spinner.classList.remove("hidden");
+      label.textContent = "Running Gemma 4 pipeline...";
+
+      try {
+        let res;
+        if (state.selectedSample) {
+          res = await fetch(apiUrl(`/api/v1/extract/sample/${encodeURIComponent(state.selectedSample)}`), { method: "POST" });
+        } else if (state.selectedFile) {
+          const form = new FormData();
+          form.append("file", state.selectedFile);
+          res = await fetch(apiUrl("/api/v1/extract"), { method: "POST", body: form });
+        } else {
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) {
+          $("resultPanel").innerHTML = `<div class="error-box">${esc(data.detail || "Extraction failed")}</div>`;
+        } else {
+          renderResult(data);
+        }
+        await loadLedger();
+      } catch (err) {
+        $("resultPanel").innerHTML = `<div class="error-box">Network error: ${esc(err)}</div>`;
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add("hidden");
+        label.textContent = "Extract & Verify with Gemma 4";
+      }
+    }
+
+    async function loadLedger() {
+      const search = $("searchInput").value.trim();
+      const status = $("statusFilter").value;
+      const params = new URLSearchParams();
+      if (search) params.set("search", search);
+      if (status) params.set("status", status);
+      const qs = params.toString() ? `?${params.toString()}` : "";
+
+      $("exportCsvBtn").href = apiUrl(`/api/v1/invoices/export/csv${qs}`);
+      $("exportJsonBtn").href = apiUrl(`/api/v1/invoices/export/json${qs}`);
+
+      const res = await fetch(apiUrl(`/api/v1/invoices${qs}`));
+      const rows = await res.json();
+
+      if (!search && !status) {
+        $("kpiTotal").textContent = rows.length;
+        $("kpiPass1").textContent = rows.filter((r) => r.verification_status === "VERIFIED_PASS_1").length;
+        $("kpiPass2").textContent = rows.filter((r) => r.verification_status === "SELF_HEALED_PASS_2").length;
+        $("kpiReview").textContent = rows.filter((r) => r.verification_status === "NEEDS_HUMAN_REVIEW").length;
+      }
+
+      const tbody = $("ledgerBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No invoices match the current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      for (const r of rows) {
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.onclick = (e) => {
+          if (e.target.closest("button")) return;
+          renderResult(r);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td>${esc(r.filename)}</td>
+          <td><span class="badge-sm ${esc(r.verification_status)}">${esc(r.verification_status)}</span></td>
+          <td><code>${esc(r.model_used)}</code></td>
+          <td>${esc(r.detected_language || "—")}</td>
+          <td>${esc(r.vendor_name || "—")}</td>
+          <td>${r.total_amount != null ? `${esc(r.currency || "")} ${Number(r.total_amount).toFixed(2)}` : "—"}</td>
+          <td>${r.latency_ms} ms</td>
+          <td><button type="button" class="btn btn-danger" onclick="deleteRow(${r.id})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function deleteRow(id) {
+      await fetch(apiUrl(`/api/v1/invoices/${id}`), { method: "DELETE" });
+      await loadLedger();
+    }
+
+    const dz = $("dropzone");
+    const fi = $("fileInput");
+    dz.onclick = () => fi.click();
+    fi.onchange = (e) => { if (e.target.files[0]) selectFile(e.target.files[0]); };
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
+    dz.ondragleave = () => dz.classList.remove("dragover");
+    dz.ondrop = (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+    };
+    $("extractBtn").onclick = runExtract;
+    $("searchInput").oninput = () => loadLedger();
+    $("statusFilter").onchange = () => loadLedger();
+
+    checkHealth();
+    loadSamples();
+    loadLedger();
+  </script>
+</body>
+</html>
