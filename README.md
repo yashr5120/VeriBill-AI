@@ -78,6 +78,18 @@ streamlit run app.py
 | `GET` | `/api/v1/invoices/export/csv` | Download filtered ledger as CSV |
 | `GET` | `/api/v1/invoices/export/json` | Download filtered ledger as JSON |
 
+## Deploying Frontend to Cloudflare Pages
+
+1. Connect this GitHub repo in **Cloudflare Pages**.
+2. Use these build settings:
+   - **Build command:** *(leave empty)*
+   - **Build output directory:** `static`
+3. After deploying your FastAPI backend (`api.py`), point the Cloudflare site to it by opening:
+   ```text
+   https://<your-project>.pages.dev/?api=https://<your-backend-url>
+   ```
+   The URL is saved in `localStorage` automatically.
+
 ## Running Tests
 
 ```bash
