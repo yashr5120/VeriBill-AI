@@ -1,0 +1,10 @@
+google-genai>=2.3.0
+pydantic>=2.0
+pymupdf
+pillow
+streamlit
+sqlmodel
+fastapi
+uvicorn
+python-dotenv
+pandas

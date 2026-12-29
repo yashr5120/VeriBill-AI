@@ -1,0 +1,17 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local SQLite database
+invoices.db
+*.db-journal
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
